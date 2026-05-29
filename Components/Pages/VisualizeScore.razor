@@ -1,0 +1,161 @@
+@using marcador_baloncesto.Services
+@using Microsoft.AspNetCore.SignalR.Client
+@implements IDisposable
+@inject ScoreHubClient ScoreHubClient
+
+<div class="connection-status">
+    <span class="status-pill @GetStatusClass()">@GetStatusLabel()</span>
+</div>
+
+<RadzenRow>
+    <RadzenColumn Size="6">
+        <h3>@_teamAName</h3>
+        <p>Score: @_teamAScore</p>
+    </RadzenColumn>
+    <RadzenColumn Size="6">
+        <h3>@_teamBName</h3>
+        <p>Score: @_teamBScore</p>
+    </RadzenColumn>
+</RadzenRow>
+
+@if (!string.IsNullOrWhiteSpace(_gameId))
+{
+    <p>Game ID: @_gameId</p>
+}
+
+<style>
+    .connection-status {
+        margin-bottom: 12px;
+    }
+
+    .status-pill {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        border: 1px solid transparent;
+    }
+
+    .status-connected {
+        background: #e7f8ec;
+        color: #166534;
+        border-color: #86efac;
+    }
+
+    .status-connecting {
+        background: #eef2ff;
+        color: #3730a3;
+        border-color: #a5b4fc;
+    }
+
+    .status-reconnecting {
+        background: #fff7ed;
+        color: #9a3412;
+        border-color: #fdba74;
+    }
+
+    .status-disconnected {
+        background: #fef2f2;
+        color: #991b1b;
+        border-color: #fca5a5;
+    }
+</style>
+
+@code {
+    [Parameter]
+    public int TeamAScore { get; set; }
+
+    [Parameter]
+    public string TeamAName { get; set; } = "Team A";
+
+    [Parameter]
+    public int TeamBScore { get; set; }
+
+    [Parameter]
+    public string TeamBName { get; set; } = "Team B";
+
+    [Parameter]
+    public string? TargetGameId { get; set; }
+
+    private string _teamAName = "Team A";
+    private string _teamBName = "Team B";
+    private int _teamAScore;
+    private int _teamBScore;
+    private string _gameId = string.Empty;
+    private HubConnectionState _connectionState = HubConnectionState.Disconnected;
+
+    protected override async Task OnInitializedAsync()
+    {
+        ApplyParameters();
+        _connectionState = ScoreHubClient.ConnectionState;
+
+        ScoreHubClient.ScoreUpdated += OnScoreUpdated;
+        ScoreHubClient.ConnectionStateChanged += OnConnectionStateChanged;
+        await ScoreHubClient.StartAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        ApplyParameters();
+    }
+
+    private void OnScoreUpdated(ScoreUpdate update)
+    {
+        if (!string.IsNullOrWhiteSpace(TargetGameId) && update.GameId != TargetGameId)
+        {
+            return;
+        }
+
+        _teamAName = update.HomeTeam;
+        _teamBName = update.AwayTeam;
+        _teamAScore = update.HomeScore;
+        _teamBScore = update.AwayScore;
+        _gameId = update.GameId;
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ScoreHubClient.ScoreUpdated -= OnScoreUpdated;
+        ScoreHubClient.ConnectionStateChanged -= OnConnectionStateChanged;
+    }
+
+    private void ApplyParameters()
+    {
+        _teamAName = TeamAName;
+        _teamBName = TeamBName;
+        _teamAScore = TeamAScore;
+        _teamBScore = TeamBScore;
+        _gameId = TargetGameId ?? string.Empty;
+    }
+
+    private void OnConnectionStateChanged(HubConnectionState state)
+    {
+        _connectionState = state;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private string GetStatusLabel()
+    {
+        return _connectionState switch
+        {
+            HubConnectionState.Connected => "SignalR: Connected",
+            HubConnectionState.Connecting => "SignalR: Connecting",
+            HubConnectionState.Reconnecting => "SignalR: Reconnecting",
+            _ => "SignalR: Disconnected"
+        };
+    }
+
+    private string GetStatusClass()
+    {
+        return _connectionState switch
+        {
+            HubConnectionState.Connected => "status-connected",
+            HubConnectionState.Connecting => "status-connecting",
+            HubConnectionState.Reconnecting => "status-reconnecting",
+            _ => "status-disconnected"
+        };
+    }
+}

@@ -1,0 +1,39 @@
+@using Radzen
+@using Radzen.Blazor
+@inject DialogService DialogService
+
+<RadzenStack Gap="1rem">
+    <RadzenTextBox @bind-Value="teamName" Style="width: 100%;" Placeholder="New team name" />
+
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.End" Gap="0.5rem">
+        <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Light" Click="@OnCancel" />
+        <RadzenButton Text="Save" Click="@OnSave" Disabled="@string.IsNullOrWhiteSpace(teamName)" />
+    </RadzenStack>
+</RadzenStack>
+
+@code {
+    [Parameter] public string CurrentName { get; set; } = string.Empty;
+
+    private string teamName = string.Empty;
+
+    protected override void OnParametersSet()
+    {
+        teamName = CurrentName;
+    }
+
+    private void OnCancel()
+    {
+        DialogService?.Close(null);
+    }
+
+    private void OnSave()
+    {
+        var trimmedName = teamName.Trim();
+        if (string.IsNullOrWhiteSpace(trimmedName))
+        {
+            return;
+        }
+
+        DialogService?.Close(trimmedName);
+    }
+}

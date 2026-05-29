@@ -1,0 +1,37 @@
+@using Radzen
+
+@inject DialogService DialogService
+
+<RadzenStack Gap="1rem">
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceAround" Gap="0.5rem">
+        <RadzenButton Icon="counter_1" Click="@(() => OnAddPoints(1))" Size="ButtonSize.Large" ButtonStyle="ButtonStyle.Success" />
+        <RadzenButton Icon="counter_2" Click="@(() => OnAddPoints(2))" Size="ButtonSize.Large" ButtonStyle="ButtonStyle.Success" />
+        <RadzenButton Icon="counter_3" Click="@(() => OnAddPoints(3))" Size="ButtonSize.Large" ButtonStyle="ButtonStyle.Success" />
+    </RadzenStack>
+    <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Danger" Click="@OnCancel" />
+</RadzenStack>
+
+<style>
+    .notranslate .rz-button-icon-left .rzi {
+        font-size: 1.5rem;
+        
+
+    }
+</style>
+
+@code {
+    [Parameter] public int CurrentPoints { get; set; }
+
+    private void OnCancel()
+    {
+        DialogService?.Close(null);
+    }
+
+    private void OnAddPoints(int points)
+    {
+        if (points > 0)
+        {
+            DialogService?.Close(points);
+        }
+    }
+}

@@ -1,0 +1,293 @@
+@page "/games"
+@using Models;
+@using marcador_baloncesto.Services
+@using Microsoft.AspNetCore.SignalR.Client
+@implements IDisposable
+@rendermode InteractiveServer
+@inject DialogService DialogService
+@inject ScoreHubClient ScoreHubClient
+@inject GameStateService GameStateService
+
+<PageTitle>Juegos</PageTitle>
+<RadzenDialog />
+
+<div class="connection-status">
+    <span class="status-pill @GetStatusClass()">@GetStatusLabel()</span>
+</div>
+
+@if (actualGame is null)
+{
+    <RadzenStack>
+        <RadzenRow>
+            <RadzenButton Text="Start New Game" Click="@StartGame" Style="margin-top: 20px;" />
+        </RadzenRow>
+
+        <RadzenDataGrid Data="@games" TItem="Game">
+            <Columns>
+                <RadzenDataGridColumn TItem="Game" Property="Id" Title="ID" />
+                <RadzenDataGridColumn TItem="Game" Property="TeamA" Title="Team A">
+                    <Template Context="game">
+                        @game.TeamA @(game.ScoreA > 0 ? $"(Score: {game.ScoreA})" : string.Empty)
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Game" Property="TeamB" Title="Team B">
+                    <Template Context="game">
+                        @game.TeamB @(game.ScoreB > 0 ? $"(Score: {game.ScoreB})" : string.Empty)
+                    </Template>
+                </RadzenDataGridColumn>
+                <RadzenDataGridColumn TItem="Game" Title="Actions">
+                    <Template Context="game">
+                        <RadzenStack>
+                            <RadzenButton Text="View" Click="@(() => actualGame = game)" ButtonStyle="ButtonStyle.Primary"
+                                          Size="ButtonSize.Small" />
+                            <RadzenButton Text="Delete" Click="@(() => removeGame(game))" ButtonStyle="ButtonStyle.Danger"
+                                          Size="ButtonSize.Small"  />
+                        </RadzenStack>
+
+                    </Template>
+                </RadzenDataGridColumn>
+            </Columns>
+        </RadzenDataGrid>
+    </RadzenStack>
+}
+else
+{
+    <RadzenStack>
+        <RadzenRow>
+            <RadzenButton Text="Back to Games List" Click="@(() => actualGame = null)" ButtonStyle="ButtonStyle.Light" />
+        </RadzenRow>
+
+        
+        <RadzenRow>
+            <RadzenColumn Size="6">
+                <RadzenStack>
+                    <RadzenButton Text="@actualGame.TeamA"
+                                  Click="@(() => OpenRenameDialog("Team A", game => game.TeamA, (game, name) => game.TeamA = name))" />
+                    <p class="score">Score: @actualGame.ScoreA</p>
+                    <RadzenButton Icon="add"
+                                  Click="@(() => OpenAddPointsDialog(actualGame.TeamA, game => game.ScoreA, (game, points) => game.ScoreA = points))"
+                                  ButtonStyle="ButtonStyle.Success" />
+                </RadzenStack>
+            </RadzenColumn>
+            <RadzenColumn Size="6">
+                <RadzenStack>
+                    <RadzenButton Text="@actualGame.TeamB"
+                                  Click="@(() => OpenRenameDialog("Team B", game => game.TeamB, (game, name) => game.TeamB = name))" />
+                    <p class="score">Score: @actualGame.ScoreB</p>
+                    <RadzenButton Icon="add"
+                                  Click="@(() => OpenAddPointsDialog(actualGame.TeamB, game => game.ScoreB, (game, points) => game.ScoreB = points))"
+                                  ButtonStyle="ButtonStyle.Success" />
+                </RadzenStack>
+            </RadzenColumn>
+        </RadzenRow>
+    </RadzenStack>
+}
+
+<style>
+    .connection-status {
+        margin-bottom: 12px;
+    }
+
+    .status-pill {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        border: 1px solid transparent;
+    }
+
+    .status-connected {
+        background: #e7f8ec;
+        color: #166534;
+        border-color: #86efac;
+    }
+
+    .status-connecting {
+        background: #eef2ff;
+        color: #3730a3;
+        border-color: #a5b4fc;
+    }
+
+    .status-reconnecting {
+        background: #fff7ed;
+        color: #9a3412;
+        border-color: #fdba74;
+    }
+
+    .status-disconnected {
+        background: #fef2f2;
+        color: #991b1b;
+        border-color: #fca5a5;
+    }
+
+    .score {
+        font-size: 1.5rem;
+        font-weight: bold;
+        margin: 10px 0;
+    }
+</style>
+
+
+
+@code {
+    private List<Game> games = new List<Game>();
+    private Game? actualGame;
+    private HubConnectionState _connectionState = HubConnectionState.Disconnected;
+
+    private void StartGame()
+    {
+        actualGame = new Game
+        {
+            Id = GameStateService.GetNextGameId(),
+            TeamA = $"Team A ",
+            TeamB = $"Team B ",
+            ScoreA = 0,
+            ScoreB = 0
+        };
+        GameStateService.AddGame(actualGame);
+        games = GameStateService.Games.ToList();
+
+        _ = BroadcastCurrentGameStateAsync();
+    }
+
+    private void removeGame(Game game)
+    {
+        if (actualGame == game)
+        {
+            actualGame = null;
+        }
+        GameStateService.RemoveGame(game);
+        games = GameStateService.Games.ToList(); 
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        games = GameStateService.Games.ToList();
+        _connectionState = ScoreHubClient.ConnectionState;
+        ScoreHubClient.ConnectionStateChanged += OnConnectionStateChanged;
+        await ScoreHubClient.StartAsync();
+    }
+
+    private async Task OpenRenameDialog(string teamLabel, Func<Game, string> valueGetter, Action<Game, string> valueSetter)
+    {
+        if (actualGame is null)
+        {
+            return;
+        }
+
+        var result = await DialogService.OpenAsync<RenameTeamDialog>(
+            $"Rename {teamLabel}",
+            new Dictionary<string, object?>
+            {
+                { "CurrentName", valueGetter(actualGame) }
+            },
+            new DialogOptions
+            {
+                Width = "420px",
+                CloseDialogOnOverlayClick = true,
+                ShowClose = true,
+                Left = "-5%"
+            });
+
+        if (result is not string newName)
+        {
+            return;
+        }
+
+        newName = newName.Trim();
+        if (string.IsNullOrWhiteSpace(newName))
+        {
+            return;
+        }
+
+        valueSetter(actualGame, newName);
+        GameStateService.NotifyChanged();
+        await BroadcastCurrentGameStateAsync();
+    }
+
+
+    private async Task OpenAddPointsDialog(string teamLabel, Func<Game, int> scoreGetter, Action<Game, int> scoreSetter)
+    {
+        if (actualGame is null)
+        {
+            return;
+        }
+
+        var result = await DialogService.OpenAsync<AddPointsDialog>(
+            $"Add points to {teamLabel}",
+            new Dictionary<string, object?>
+            {
+                { "CurrentPoints", scoreGetter(actualGame) }
+            },
+            new DialogOptions
+            {
+                Width = "70%",
+                CloseDialogOnOverlayClick = true,
+                ShowClose = true,
+                Left = "-5%"
+            });
+
+        if (result is not int pointsToAdd)
+        {
+            return;
+        }
+
+        if (pointsToAdd < 0)
+        {
+            return;
+        }
+
+        scoreSetter(actualGame, scoreGetter(actualGame) + pointsToAdd);
+        GameStateService.NotifyChanged();
+        await BroadcastCurrentGameStateAsync();
+    }
+
+    private async Task BroadcastCurrentGameStateAsync()
+    {
+        if (actualGame is null)
+        {
+            return;
+        }
+
+        await ScoreHubClient.SendScoreUpdateAsync(
+            actualGame.Id.ToString(),
+            actualGame.TeamA,
+            actualGame.ScoreA,
+            actualGame.TeamB,
+            actualGame.ScoreB);
+    }
+
+    private void OnConnectionStateChanged(HubConnectionState state)
+    {
+        _connectionState = state;
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ScoreHubClient.ConnectionStateChanged -= OnConnectionStateChanged;
+    }
+
+    private string GetStatusLabel()
+    {
+        return _connectionState switch
+        {
+            HubConnectionState.Connected => "SignalR: Connected",
+            HubConnectionState.Connecting => "SignalR: Connecting",
+            HubConnectionState.Reconnecting => "SignalR: Reconnecting",
+            _ => "SignalR: Disconnected"
+        };
+    }
+
+    private string GetStatusClass()
+    {
+        return _connectionState switch
+        {
+            HubConnectionState.Connected => "status-connected",
+            HubConnectionState.Connecting => "status-connecting",
+            HubConnectionState.Reconnecting => "status-reconnecting",
+            _ => "status-disconnected"
+        };
+    }
+}
