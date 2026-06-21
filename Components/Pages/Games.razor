@@ -4,22 +4,55 @@
 @using Microsoft.AspNetCore.SignalR.Client
 @implements IDisposable
 @rendermode InteractiveServer
-@inject DialogService DialogService
+
 @inject ScoreHubClient ScoreHubClient
 @inject GameStateService GameStateService
+@inject AuthMemoryService AuthMemoryService
 
 <PageTitle>Juegos</PageTitle>
 <RadzenDialog />
 
-<div class="connection-status">
-    <span class="status-pill @GetStatusClass()">@GetStatusLabel()</span>
-</div>
-
 @if (actualGame is null)
 {
     <RadzenStack>
+        <RadzenRow Gap="10px" Style="margin-top: 20px; align-items: center;">
+            <RadzenButton Text="Autenticarse" Click="@ToggleAuthPanel" ButtonStyle="ButtonStyle.Info" />
+            <RadzenButton Text="Cambiar contraseña" Click="@ToggleChangePasswordPanel" ButtonStyle="ButtonStyle.Secondary"
+                          Disabled="@(!AuthMemoryService.IsAuthenticated)" />
+            <RadzenButton Text="Cerrar sesión" Click="@Logout" ButtonStyle="ButtonStyle.Light"
+                          Disabled="@(!AuthMemoryService.IsAuthenticated)" />
+            <span class="auth-status">@(AuthMemoryService.IsAuthenticated ? "Autenticado" : "No autenticado")</span>
+        </RadzenRow>
+
+        @if (showAuthPanel)
+        {
+            <RadzenRow Gap="8px" Style="margin-top: 10px; align-items: center;">
+                <RadzenTextBox @bind-Value="authPasswordInput" Placeholder="Contraseña" Type="password" Style="width: 220px;" />
+                <RadzenButton Text="Ingresar" Click="@Authenticate" ButtonStyle="ButtonStyle.Success" />
+                <RadzenButton Text="Cancelar" Click="@(() => showAuthPanel = false)" ButtonStyle="ButtonStyle.Light" />
+            </RadzenRow>
+        }
+
+        @if (showChangePasswordPanel)
+        {
+            <RadzenRow Gap="8px" Style="margin-top: 10px; align-items: center; flex-wrap: wrap;">
+                <RadzenTextBox @bind-Value="currentPasswordInput" Placeholder="Contraseña actual" Type="password" Style="width: 220px;" />
+                <RadzenTextBox @bind-Value="newPasswordInput" Placeholder="Nueva contraseña" Type="password" Style="width: 220px;" />
+                <RadzenButton Text="Guardar" Click="@ChangePassword" ButtonStyle="ButtonStyle.Success" />
+                <RadzenButton Text="Cancelar" Click="@(() => showChangePasswordPanel = false)" ButtonStyle="ButtonStyle.Light" />
+            </RadzenRow>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(authMessage))
+        {
+            <RadzenRow Style="margin-top: 8px;">
+                <span class="auth-message">@authMessage</span>
+            </RadzenRow>
+        }
+
         <RadzenRow>
-            <RadzenButton Text="Start New Game" Click="@StartGame" Style="margin-top: 20px;" />
+            <RadzenButton Text="Start New Game" Click="@StartGame" Style="margin-top: 20px;"
+                          Disabled="@(!AuthMemoryService.IsAuthenticated)" />
         </RadzenRow>
 
         <RadzenDataGrid Data="@games" TItem="Game">
@@ -39,7 +72,7 @@
                     <Template Context="game">
                         <RadzenStack>
                             <RadzenButton Text="View" Click="@(() => actualGame = game)" ButtonStyle="ButtonStyle.Primary"
-                                          Size="ButtonSize.Small" />
+                                          Size="ButtonSize.Small" Disabled="@(!AuthMemoryService.IsAuthenticated)" />
                             <RadzenButton Text="Delete" Click="@(() => removeGame(game))" ButtonStyle="ButtonStyle.Danger"
                                           Size="ButtonSize.Small"  />
                         </RadzenStack>
@@ -57,29 +90,10 @@ else
             <RadzenButton Text="Back to Games List" Click="@(() => actualGame = null)" ButtonStyle="ButtonStyle.Light" />
         </RadzenRow>
 
-        
-        <RadzenRow>
-            <RadzenColumn Size="6">
-                <RadzenStack>
-                    <RadzenButton Text="@actualGame.TeamA"
-                                  Click="@(() => OpenRenameDialog("Team A", game => game.TeamA, (game, name) => game.TeamA = name))" />
-                    <p class="score">Score: @actualGame.ScoreA</p>
-                    <RadzenButton Icon="add"
-                                  Click="@(() => OpenAddPointsDialog(actualGame.TeamA, game => game.ScoreA, (game, points) => game.ScoreA = points))"
-                                  ButtonStyle="ButtonStyle.Success" />
-                </RadzenStack>
-            </RadzenColumn>
-            <RadzenColumn Size="6">
-                <RadzenStack>
-                    <RadzenButton Text="@actualGame.TeamB"
-                                  Click="@(() => OpenRenameDialog("Team B", game => game.TeamB, (game, name) => game.TeamB = name))" />
-                    <p class="score">Score: @actualGame.ScoreB</p>
-                    <RadzenButton Icon="add"
-                                  Click="@(() => OpenAddPointsDialog(actualGame.TeamB, game => game.ScoreB, (game, points) => game.ScoreB = points))"
-                                  ButtonStyle="ButtonStyle.Success" />
-                </RadzenStack>
-            </RadzenColumn>
-        </RadzenRow>
+        <ManagePlayers actualGame="@actualGame"/>
+
+        <ManageGame actualGame="@actualGame"/>
+
     </RadzenStack>
 }
 
@@ -126,6 +140,16 @@ else
         font-weight: bold;
         margin: 10px 0;
     }
+
+    .auth-status {
+        font-weight: 600;
+        color: #334155;
+    }
+
+    .auth-message {
+        font-weight: 600;
+        color: #0f766e;
+    }
 </style>
 
 
@@ -134,6 +158,70 @@ else
     private List<Game> games = new List<Game>();
     private Game? actualGame;
     private HubConnectionState _connectionState = HubConnectionState.Disconnected;
+    private bool showAuthPanel;
+    private bool showChangePasswordPanel;
+    private string authPasswordInput = string.Empty;
+    private string currentPasswordInput = string.Empty;
+    private string newPasswordInput = string.Empty;
+    private string? authMessage;
+
+    private void ToggleAuthPanel()
+    {
+        showAuthPanel = !showAuthPanel;
+        showChangePasswordPanel = false;
+        authMessage = null;
+    }
+
+    private void ToggleChangePasswordPanel()
+    {
+        showChangePasswordPanel = !showChangePasswordPanel;
+        showAuthPanel = false;
+        authMessage = null;
+    }
+
+    private void Authenticate()
+    {
+        if (AuthMemoryService.Authenticate(authPasswordInput))
+        {
+            authMessage = "Autenticación correcta.";
+            showAuthPanel = false;
+            authPasswordInput = string.Empty;
+            return;
+        }
+
+        authMessage = "Contraseña incorrecta.";
+    }
+
+    private void ChangePassword()
+    {
+        if (!AuthMemoryService.IsAuthenticated)
+        {
+            authMessage = "Debes autenticarte primero.";
+            return;
+        }
+
+        if (AuthMemoryService.ChangePassword(currentPasswordInput, newPasswordInput))
+        {
+            authMessage = "Contraseña actualizada.";
+            showChangePasswordPanel = false;
+            currentPasswordInput = string.Empty;
+            newPasswordInput = string.Empty;
+            return;
+        }
+
+        authMessage = "No se pudo cambiar la contraseña. Verifica los datos.";
+    }
+
+    private void Logout()
+    {
+        AuthMemoryService.Logout();
+        authMessage = "Sesión cerrada.";
+        showAuthPanel = false;
+        showChangePasswordPanel = false;
+        authPasswordInput = string.Empty;
+        currentPasswordInput = string.Empty;
+        newPasswordInput = string.Empty;
+    }
 
     private void StartGame()
     {
@@ -166,82 +254,12 @@ else
         games = GameStateService.Games.ToList();
         _connectionState = ScoreHubClient.ConnectionState;
         ScoreHubClient.ConnectionStateChanged += OnConnectionStateChanged;
+        GameStateService.Changed += OnGameStateChanged;
         await ScoreHubClient.StartAsync();
     }
 
-    private async Task OpenRenameDialog(string teamLabel, Func<Game, string> valueGetter, Action<Game, string> valueSetter)
-    {
-        if (actualGame is null)
-        {
-            return;
-        }
 
-        var result = await DialogService.OpenAsync<RenameTeamDialog>(
-            $"Rename {teamLabel}",
-            new Dictionary<string, object?>
-            {
-                { "CurrentName", valueGetter(actualGame) }
-            },
-            new DialogOptions
-            {
-                Width = "420px",
-                CloseDialogOnOverlayClick = true,
-                ShowClose = true,
-                Left = "-5%"
-            });
-
-        if (result is not string newName)
-        {
-            return;
-        }
-
-        newName = newName.Trim();
-        if (string.IsNullOrWhiteSpace(newName))
-        {
-            return;
-        }
-
-        valueSetter(actualGame, newName);
-        GameStateService.NotifyChanged();
-        await BroadcastCurrentGameStateAsync();
-    }
-
-
-    private async Task OpenAddPointsDialog(string teamLabel, Func<Game, int> scoreGetter, Action<Game, int> scoreSetter)
-    {
-        if (actualGame is null)
-        {
-            return;
-        }
-
-        var result = await DialogService.OpenAsync<AddPointsDialog>(
-            $"Add points to {teamLabel}",
-            new Dictionary<string, object?>
-            {
-                { "CurrentPoints", scoreGetter(actualGame) }
-            },
-            new DialogOptions
-            {
-                Width = "70%",
-                CloseDialogOnOverlayClick = true,
-                ShowClose = true,
-                Left = "-5%"
-            });
-
-        if (result is not int pointsToAdd)
-        {
-            return;
-        }
-
-        if (pointsToAdd < 0)
-        {
-            return;
-        }
-
-        scoreSetter(actualGame, scoreGetter(actualGame) + pointsToAdd);
-        GameStateService.NotifyChanged();
-        await BroadcastCurrentGameStateAsync();
-    }
+    
 
     private async Task BroadcastCurrentGameStateAsync()
     {
@@ -264,30 +282,15 @@ else
         _ = InvokeAsync(StateHasChanged);
     }
 
+    private void OnGameStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
     public void Dispose()
     {
         ScoreHubClient.ConnectionStateChanged -= OnConnectionStateChanged;
+        GameStateService.Changed -= OnGameStateChanged;
     }
 
-    private string GetStatusLabel()
-    {
-        return _connectionState switch
-        {
-            HubConnectionState.Connected => "SignalR: Connected",
-            HubConnectionState.Connecting => "SignalR: Connecting",
-            HubConnectionState.Reconnecting => "SignalR: Reconnecting",
-            _ => "SignalR: Disconnected"
-        };
-    }
-
-    private string GetStatusClass()
-    {
-        return _connectionState switch
-        {
-            HubConnectionState.Connected => "status-connected",
-            HubConnectionState.Connecting => "status-connecting",
-            HubConnectionState.Reconnecting => "status-reconnecting",
-            _ => "status-disconnected"
-        };
-    }
 }

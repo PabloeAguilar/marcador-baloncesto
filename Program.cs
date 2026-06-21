@@ -16,6 +16,7 @@ builder.Services.AddScoped<DialogService>();
 builder.Services.AddSignalR();
 builder.Services.AddScoped<ScoreHubClient>();
 builder.Services.AddSingleton<GameStateService>();
+builder.Services.AddScoped<AuthMemoryService>();
 
 var app = builder.Build();
 

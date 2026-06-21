@@ -1,26 +1,46 @@
+@using Models
 @using marcador_baloncesto.Services
 @using Microsoft.AspNetCore.SignalR.Client
 @implements IDisposable
 @inject ScoreHubClient ScoreHubClient
+@inject GameStateService GameStateService
+@rendermode InteractiveServer
 
 <div class="connection-status">
     <span class="status-pill @GetStatusClass()">@GetStatusLabel()</span>
 </div>
 
-<RadzenRow>
-    <RadzenColumn Size="6">
-        <h3>@_teamAName</h3>
-        <p>Score: @_teamAScore</p>
-    </RadzenColumn>
-    <RadzenColumn Size="6">
-        <h3>@_teamBName</h3>
-        <p>Score: @_teamBScore</p>
-    </RadzenColumn>
-</RadzenRow>
-
-@if (!string.IsNullOrWhiteSpace(_gameId))
+@if (_games.Count == 0)
 {
-    <p>Game ID: @_gameId</p>
+    <p>No active games yet. Create one from the Games page.</p>
+}
+else
+{
+    <div style="margin: 16px 0;">
+        <label for="game-select">Select active game: </label>
+        <select id="game-select" @onchange="OnSelectedGameChanged" value="@_selectedGameId">
+            @foreach (var game in _games)
+            {
+                <option value="@game.Id">@($"#{game.Id} - {game.TeamA} vs {game.TeamB}")</option>
+            }
+        </select>
+    </div>
+
+    <RadzenRow>
+        <RadzenColumn Size="6">
+            <h3>@_teamAName</h3>
+            <p>Score: @_teamAScore</p>
+        </RadzenColumn>
+        <RadzenColumn Size="6">
+            <h3>@_teamBName</h3>
+            <p>Score: @_teamBScore</p>
+        </RadzenColumn>
+    </RadzenRow>
+
+    @if (!string.IsNullOrWhiteSpace(_gameId))
+    {
+        <p>Game ID: @_gameId</p>
+    }
 }
 
 <style>
@@ -63,21 +83,8 @@
 </style>
 
 @code {
-    [Parameter]
-    public int TeamAScore { get; set; }
-
-    [Parameter]
-    public string TeamAName { get; set; } = "Team A";
-
-    [Parameter]
-    public int TeamBScore { get; set; }
-
-    [Parameter]
-    public string TeamBName { get; set; } = "Team B";
-
-    [Parameter]
-    public string? TargetGameId { get; set; }
-
+    private List<Game> _games = new();
+    private int _selectedGameId;
     private string _teamAName = "Team A";
     private string _teamBName = "Team B";
     private int _teamAScore;
@@ -87,22 +94,18 @@
 
     protected override async Task OnInitializedAsync()
     {
-        ApplyParameters();
+        RefreshGames();
         _connectionState = ScoreHubClient.ConnectionState;
 
         ScoreHubClient.ScoreUpdated += OnScoreUpdated;
         ScoreHubClient.ConnectionStateChanged += OnConnectionStateChanged;
+        GameStateService.Changed += OnGameStateChanged;
         await ScoreHubClient.StartAsync();
-    }
-
-    protected override void OnParametersSet()
-    {
-        ApplyParameters();
     }
 
     private void OnScoreUpdated(ScoreUpdate update)
     {
-        if (!string.IsNullOrWhiteSpace(TargetGameId) && update.GameId != TargetGameId)
+        if (update.GameId != _selectedGameId.ToString())
         {
             return;
         }
@@ -120,15 +123,67 @@
     {
         ScoreHubClient.ScoreUpdated -= OnScoreUpdated;
         ScoreHubClient.ConnectionStateChanged -= OnConnectionStateChanged;
+        GameStateService.Changed -= OnGameStateChanged;
     }
 
-    private void ApplyParameters()
+    private void OnSelectedGameChanged(ChangeEventArgs args)
     {
-        _teamAName = TeamAName;
-        _teamBName = TeamBName;
-        _teamAScore = TeamAScore;
-        _teamBScore = TeamBScore;
-        _gameId = TargetGameId ?? string.Empty;
+        if (args.Value is null)
+        {
+            return;
+        }
+
+        if (int.TryParse(args.Value.ToString(), out var parsedId))
+        {
+            _selectedGameId = parsedId;
+            ApplySelectedGameSnapshot();
+        }
+    }
+
+    private void OnGameStateChanged()
+    {
+        _ = InvokeAsync(() =>
+        {
+            RefreshGames();
+            StateHasChanged();
+        });
+    }
+
+    private void RefreshGames()
+    {
+        _games = GameStateService.Games.ToList();
+        if (_games.Count == 0)
+        {
+            _selectedGameId = 0;
+            _teamAName = "Team A";
+            _teamBName = "Team B";
+            _teamAScore = 0;
+            _teamBScore = 0;
+            _gameId = string.Empty;
+            return;
+        }
+
+        if (!_games.Any(game => game.Id == _selectedGameId))
+        {
+            _selectedGameId = _games[0].Id;
+        }
+
+        ApplySelectedGameSnapshot();
+    }
+
+    private void ApplySelectedGameSnapshot()
+    {
+        var selectedGame = _games.FirstOrDefault(game => game.Id == _selectedGameId);
+        if (selectedGame is null)
+        {
+            return;
+        }
+
+        _teamAName = selectedGame.TeamA;
+        _teamBName = selectedGame.TeamB;
+        _teamAScore = selectedGame.ScoreA;
+        _teamBScore = selectedGame.ScoreB;
+        _gameId = selectedGame.Id.ToString();
     }
 
     private void OnConnectionStateChanged(HubConnectionState state)

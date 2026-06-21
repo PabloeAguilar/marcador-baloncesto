@@ -1,0 +1,161 @@
+@rendermode InteractiveServer
+@using Models
+@using marcador_baloncesto.Services
+@using marcador_baloncesto.Hubs
+
+<RadzenMediaQuery Query="(max-width: 1024px)" Change="@((matches) => isMobile = matches)" />
+
+<RadzenAccordion>
+    <Items>
+        <RadzenAccordionItem Text="Manage Players" Class="accordion-item-custom">
+            <RadzenRow>
+                <RadzenColumn SizeMD="6" SizeXS="12">
+                    <RadzenStack>
+                        @* <RadzenButton Text="Add Player to Team A" Click="@(() => AddPlayerToTeamA())" /> *@
+                        <RadzenDataGrid @ref="teamAGrid" TItem="Player" Data="@actualGame.PlayersTeamA"
+                                        Style="margin-top: 20px;">
+                            <Columns>
+                                <RadzenDataGridColumn TItem="Player" Property="Name" Title="Name">
+                                    <Template Context="player">
+                                        @player.Name
+                                    </Template>
+                                    <EditTemplate Context="player">
+                                        <RadzenTextBox @bind-Value="player.Name" Style="width:100%" />
+                                    </EditTemplate>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="Player" Property="Number" Title="Number">
+                                    <Template Context="player">
+                                        @player.Number
+                                    </Template>
+                                    <EditTemplate Context="player">
+                                        <RadzenTextBox @bind-Value="player.Number" Style="width:100%" />
+                                    </EditTemplate>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="Player" Title="Actions">
+                                    <Template Context="player">
+                                        <RadzenButton Icon="delete" Click="@(() => RemovePlayerFromTeamA(player))"
+                                                      ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" />
+                                    </Template>
+                                    <EditTemplate Context="player">
+                                        <RadzenButton Icon="save" Click="@(() => SavePlayerTeamA(player))"
+                                                      ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" />
+                                    </EditTemplate>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenStack>
+
+                </RadzenColumn>
+                <RadzenColumn SizeMD="6" SizeXS="12">
+                    <RadzenStack>
+                        @* <RadzenButton Text="Add Player to Team B" Click="@(() => AddPlayerToTeamB())" /> *@
+
+                        <RadzenDataGrid @ref="teamBGrid" TItem="Player" Data="@actualGame.PlayersTeamB"
+                                        Style="margin-top: 20px;">
+                            <Columns>
+                                <RadzenDataGridColumn TItem="Player" Property="Name" Title="Name">
+                                    <Template Context="player">
+                                        @player.Name
+                                    </Template>
+                                    <EditTemplate Context="player">
+                                        <RadzenTextBox @bind-Value="player.Name" Style="width:100%" />
+                                    </EditTemplate>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="Player" Property="Number" Title="Number">
+                                    <Template Context="player">
+                                        @player.Number
+                                    </Template>
+                                    <EditTemplate Context="player">
+                                        <RadzenTextBox @bind-Value="player.Number" Style="width:100%" />
+                                    </EditTemplate>
+                                </RadzenDataGridColumn>
+                                <RadzenDataGridColumn TItem="Player" Title="Actions">
+                                    <Template Context="player">
+                                        <RadzenButton Icon="delete" Click="@(() => RemovePlayerFromTeamB(player))"
+                                                      ButtonStyle="ButtonStyle.Danger" Size="ButtonSize.Small" />
+                                    </Template>
+                                    <EditTemplate Context="player">
+                                        <RadzenButton Icon="save" Click="@(() => SavePlayerTeamB(player))"
+                                                      ButtonStyle="ButtonStyle.Success" Size="ButtonSize.Small" />
+                                    </EditTemplate>
+                                </RadzenDataGridColumn>
+
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenStack>
+                </RadzenColumn>
+
+            </RadzenRow>
+        </RadzenAccordionItem>
+    </Items>
+</RadzenAccordion>
+
+<style>
+    .accordion-item-custom button {
+        width: 100%;
+    }
+
+    .accordion-item-custom button span {
+        display: flex;
+    }
+</style>
+
+
+
+
+@code {
+    [Parameter]
+    public Game actualGame { get; set; } = null!;
+    RadzenDataGrid<Player>? teamAGrid;
+    RadzenDataGrid<Player>? teamBGrid;
+    bool isMobile;
+
+    private void AddPlayerToTeamA()
+    {
+        var player = new Player
+        {
+            Name = $"Player {actualGame.PlayersTeamA.Count + 1}",
+            GameId = actualGame.Id
+        };
+        actualGame.PlayersTeamA.Add(player);
+        actualGame.PlayersTeamA = actualGame.PlayersTeamA.ToList();
+    }
+
+    private void AddPlayerToTeamB()
+    {
+        var player = new Player
+        {
+            Name = $"Player {actualGame.PlayersTeamB.Count + 1}",
+            GameId = actualGame.Id
+        };
+        actualGame.PlayersTeamB.Add(player);
+        actualGame.PlayersTeamB = actualGame.PlayersTeamB.ToList();
+    }
+
+
+    private async Task SavePlayerTeamA(Player player)
+    {
+        await teamAGrid!.UpdateRow(player);
+    }
+
+    private async Task SavePlayerTeamB(Player player)
+    {
+        await teamBGrid!.UpdateRow(player);
+    }
+
+    private void RemovePlayerFromTeamA(Player player)
+    {
+        actualGame.PlayersTeamA.Remove(player);
+        actualGame.PlayersTeamA = actualGame.PlayersTeamA.ToList();
+    }
+
+    private void RemovePlayerFromTeamB(Player player)
+    {
+        actualGame.PlayersTeamB.Remove(player);
+        actualGame.PlayersTeamB = actualGame.PlayersTeamB.ToList();
+    }
+
+
+
+
+}

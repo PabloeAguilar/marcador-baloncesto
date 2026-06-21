@@ -1,0 +1,177 @@
+@using Models
+@using marcador_baloncesto.Services
+@inject DialogService DialogService
+
+@inject ScoreHubClient ScoreHubClient
+@inject GameStateService GameStateService
+
+<RadzenRow>
+    <RadzenColumn Size="6">
+        <RadzenStack>
+            <RadzenButton Text="@actualGame.TeamA"
+                          Click="@(() => OpenRenameDialog("Team A", game => game.TeamA, (game, name) => game.TeamA = name))" />
+            <p class="score">Score: @actualGame.ScoreA</p>
+            <RadzenButton Icon="add"
+                          Click="@(() => OpenAddPointsDialog(actualGame.TeamA, actualGame.PlayersTeamA, game => game.ScoreA, (game, points) => game.ScoreA = points))"
+                          ButtonStyle="ButtonStyle.Success" />
+        </RadzenStack>
+    </RadzenColumn>
+    <RadzenColumn Size="6">
+        <RadzenStack>
+            <RadzenButton Text="@actualGame.TeamB"
+                          Click="@(() => OpenRenameDialog("Team B", game => game.TeamB, (game, name) => game.TeamB = name))" />
+            <p class="score">Score: @actualGame.ScoreB</p>
+            <RadzenButton Icon="add"
+                          Click="@(() => OpenAddPointsDialog(actualGame.TeamB, actualGame.PlayersTeamB, game => game.ScoreB, (game, points) => game.ScoreB = points))"
+                          ButtonStyle="ButtonStyle.Success" />
+        </RadzenStack>
+    </RadzenColumn>
+</RadzenRow>
+
+@code {
+    [Parameter]
+    public Game actualGame { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback<Game?> actualGameChanged { get; set; }
+
+    private async Task OpenRenameDialog(string teamLabel, Func<Game, string> valueGetter, Action<Game, string> valueSetter)
+    {
+        if (actualGame is null)
+        {
+            return;
+        }
+
+        var result = await DialogService.OpenAsync<RenameTeamDialog>(
+            $"Rename {teamLabel}",
+            new Dictionary<string, object?>
+            {
+                { "CurrentName", valueGetter(actualGame) }
+            },
+            new DialogOptions
+            {
+                Width = "420px",
+                CloseDialogOnOverlayClick = true,
+                ShowClose = true,
+                Left = "-5%"
+            });
+
+        if (result is not string newName)
+        {
+            return;
+        }
+
+        newName = newName.Trim();
+        if (string.IsNullOrWhiteSpace(newName))
+        {
+            return;
+        }
+
+        valueSetter(actualGame, newName);
+        GameStateService.NotifyChanged();
+        await BroadcastCurrentGameStateAsync();
+    }
+
+
+    private async Task OpenAddPointsDialog(string teamLabel, List<Player> teamPlayers, Func<Game, int> scoreGetter, Action<Game, int> scoreSetter)
+    {
+
+        if (actualGame is null)
+        {
+            return;
+        }
+
+        var result = await DialogService.OpenAsync<AddPointsDialog>(
+            $"Add points to {teamLabel}",
+            new Dictionary<string, object?>
+            {
+                { "CurrentPoints", scoreGetter(actualGame) },
+                { "ExistingPlayerNumbers", teamPlayers.Select(player => player.Number).ToList() }
+            },
+            new DialogOptions
+            {
+                Width = "70%",
+                CloseDialogOnOverlayClick = true,
+                ShowClose = true,
+                Left = "-5%"
+            });
+
+        int pointsToAdd;
+        string? playerNumber = null;
+
+        if (result is AddPointsResult addPointsResult)
+        {
+            pointsToAdd = addPointsResult.Points;
+            playerNumber = addPointsResult.PlayerNumber;
+        }
+        else if (result is int legacyPoints)
+        {
+            pointsToAdd = legacyPoints;
+        }
+        else
+        {
+            return;
+        }
+
+        if (pointsToAdd < 0)
+        {
+            return;
+        }
+
+        scoreSetter(actualGame, scoreGetter(actualGame) + pointsToAdd);
+
+        AddPlayerIfMissing(teamPlayers, playerNumber);
+        GameStateService.NotifyChanged();
+        await BroadcastCurrentGameStateAsync();
+    }
+
+    private void AddPlayerIfMissing(List<Player> teamPlayers, string? playerNumber)
+    {
+        var trimmedNumber = playerNumber?.Trim();
+        if (string.IsNullOrWhiteSpace(trimmedNumber))
+        {
+            return;
+        }
+
+        var alreadyExists = teamPlayers.Any(player =>
+            string.Equals(player.Number?.Trim(), trimmedNumber, StringComparison.OrdinalIgnoreCase));
+
+        if (alreadyExists)
+        {
+            return;
+        }
+
+        teamPlayers.Add(new Player
+        {
+            Name = $"Player {trimmedNumber}",
+            Number = trimmedNumber,
+            GameId = actualGame.Id
+        });
+
+        if (ReferenceEquals(teamPlayers, actualGame.PlayersTeamA))
+        {
+            actualGame.PlayersTeamA = actualGame.PlayersTeamA.ToList();
+            return;
+        }
+
+        if (ReferenceEquals(teamPlayers, actualGame.PlayersTeamB))
+        {
+            actualGame.PlayersTeamB = actualGame.PlayersTeamB.ToList();
+        }
+    }
+
+    private async Task BroadcastCurrentGameStateAsync()
+    {
+        if (actualGame is null)
+        {
+            return;
+        }
+
+        await ScoreHubClient.SendScoreUpdateAsync(
+            actualGame.Id.ToString(),
+            actualGame.TeamA,
+            actualGame.ScoreA,
+            actualGame.TeamB,
+            actualGame.ScoreB);
+    }
+}

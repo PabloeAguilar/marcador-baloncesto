@@ -1,8 +1,18 @@
 @using Radzen
+@using Models
 
 @inject DialogService DialogService
 
 <RadzenStack Gap="1rem">
+    <RadzenText Text="Jugador que anota" TextStyle="TextStyle.Body1" />
+    <RadzenDropDown Data="@AvailablePlayerNumbers"
+                    @bind-Value="selectedPlayerNumber"
+                    Placeholder="Selecciona un dorsal guardado"
+                    AllowClear="true"
+                    Style="width:100%" />
+    <RadzenTextBox @bind-Value="newPlayerNumber"
+                   Placeholder="O escribe un dorsal nuevo"
+                   Style="width:100%" />
     <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceAround" Gap="0.5rem">
         <RadzenButton Icon="counter_1" Click="@(() => OnAddPoints(1))" Size="ButtonSize.Large" ButtonStyle="ButtonStyle.Success" />
         <RadzenButton Icon="counter_2" Click="@(() => OnAddPoints(2))" Size="ButtonSize.Large" ButtonStyle="ButtonStyle.Success" />
@@ -21,6 +31,18 @@
 
 @code {
     [Parameter] public int CurrentPoints { get; set; }
+    [Parameter] public IEnumerable<string>? ExistingPlayerNumbers { get; set; }
+
+    private string? selectedPlayerNumber;
+    private string? newPlayerNumber;
+
+    private IEnumerable<string> AvailablePlayerNumbers =>
+        ExistingPlayerNumbers?
+            .Where(number => !string.IsNullOrWhiteSpace(number))
+            .Select(number => number.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(number => number)
+        ?? Enumerable.Empty<string>();
 
     private void OnCancel()
     {
@@ -31,7 +53,23 @@
     {
         if (points > 0)
         {
-            DialogService?.Close(points);
+            DialogService?.Close(new AddPointsResult
+            {
+                Points = points,
+                PlayerNumber = ResolvePlayerNumber()
+            });
         }
+    }
+
+    private string? ResolvePlayerNumber()
+    {
+        var typedNumber = newPlayerNumber?.Trim();
+        if (!string.IsNullOrWhiteSpace(typedNumber))
+        {
+            return typedNumber;
+        }
+
+        var selectedNumber = selectedPlayerNumber?.Trim();
+        return string.IsNullOrWhiteSpace(selectedNumber) ? null : selectedNumber;
     }
 }
