@@ -5,11 +5,10 @@
 
 <RadzenStack Gap="1rem">
     <RadzenText Text="Jugador que anota" TextStyle="TextStyle.Body1" />
-    <RadzenDropDown Data="@AvailablePlayerNumbers"
-                    @bind-Value="selectedPlayerNumber"
-                    Placeholder="Selecciona un dorsal guardado"
-                    AllowClear="true"
-                    Style="width:100%" />
+    <RadzenRadioButtonList TValue="string"
+                           Data="@AvailablePlayerNumbers"
+                           @bind-Value="selectedPlayerNumber"
+                           Style="width:100%" />
     <RadzenTextBox @bind-Value="newPlayerNumber"
                    Placeholder="O escribe un dorsal nuevo"
                    Style="width:100%" />
