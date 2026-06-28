@@ -15,4 +15,6 @@ public class Point
     public int PlayerId { get; set; }
     public Player? Player { get; set; }
     public int Points { get; set; }
+
+    public int Quarter { get; set; }
 }

@@ -73,7 +73,8 @@
     }
 
 
-    private async Task OpenAddPointsDialog(string teamLabel, List<Player> teamPlayers, Func<Game, int> scoreGetter, Action<Game, int> scoreSetter)
+    private async Task OpenAddPointsDialog(string teamLabel, List<Player> teamPlayers, Func<Game, int> scoreGetter,
+Action<Game, int> scoreSetter)
     {
 
         if (actualGame is null)

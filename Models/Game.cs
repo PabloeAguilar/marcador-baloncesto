@@ -15,5 +15,7 @@ public class Game
 
     public List<Player> PlayersTeamA { get; set; } = [];
     public List<Player> PlayersTeamB { get; set; } = [];
+    public List<Foul> FoulsTeamA { get; set; } = [];
+    public List<Foul> FoulsTeamB { get; set; } = [];
 
 }

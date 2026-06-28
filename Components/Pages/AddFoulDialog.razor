@@ -1,0 +1,82 @@
+@using Radzen
+@using Models
+
+@inject DialogService DialogService
+
+<RadzenStack Gap="1rem">
+    <RadzenText Text="Jugador con falta" TextStyle="TextStyle.Body1" />
+    <RadzenDropDown Data="@AvailablePlayerNumbers"
+                    @bind-Value="selectedPlayerNumber"
+                    Placeholder="Selecciona un dorsal guardado"
+                    AllowClear="true"
+                    Style="width:100%" />
+    <RadzenTextBox @bind-Value="newPlayerNumber"
+                   Placeholder="O escribe un dorsal nuevo"
+                   Style="width:100%" />
+
+    <RadzenText Text="Cuarto" TextStyle="TextStyle.Body1" />
+    <RadzenDropDown Data="@quarters"
+                    @bind-Value="selectedQuarter"
+                    Style="width:100%" />
+
+    @if (!string.IsNullOrWhiteSpace(validationMessage))
+    {
+        <RadzenText Text="@validationMessage" Style="color:#b91c1c; font-weight:600;" />
+    }
+
+    <RadzenStack Orientation="Orientation.Horizontal" JustifyContent="JustifyContent.SpaceBetween" Gap="0.5rem">
+        <RadzenButton Text="Guardar falta" Click="@OnSave" ButtonStyle="ButtonStyle.Success" />
+        <RadzenButton Text="Cancel" ButtonStyle="ButtonStyle.Danger" Click="@OnCancel" />
+    </RadzenStack>
+</RadzenStack>
+
+@code {
+    [Parameter] public IEnumerable<string>? ExistingPlayerNumbers { get; set; }
+
+    private readonly List<int> quarters = [1, 2, 3, 4];
+    private string? selectedPlayerNumber;
+    private string? newPlayerNumber;
+    private int selectedQuarter = 1;
+    private string? validationMessage;
+
+    private IEnumerable<string> AvailablePlayerNumbers =>
+        ExistingPlayerNumbers?
+            .Where(number => !string.IsNullOrWhiteSpace(number))
+            .Select(number => number.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(number => number)
+        ?? Enumerable.Empty<string>();
+
+    private void OnCancel()
+    {
+        DialogService?.Close(null);
+    }
+
+    private void OnSave()
+    {
+        var playerNumber = ResolvePlayerNumber();
+        if (string.IsNullOrWhiteSpace(playerNumber))
+        {
+            validationMessage = "Debes seleccionar o escribir un dorsal.";
+            return;
+        }
+
+        DialogService?.Close(new AddFoulResult
+        {
+            PlayerNumber = playerNumber,
+            Quarter = selectedQuarter
+        });
+    }
+
+    private string? ResolvePlayerNumber()
+    {
+        var typedNumber = newPlayerNumber?.Trim();
+        if (!string.IsNullOrWhiteSpace(typedNumber))
+        {
+            return typedNumber;
+        }
+
+        var selectedNumber = selectedPlayerNumber?.Trim();
+        return string.IsNullOrWhiteSpace(selectedNumber) ? null : selectedNumber;
+    }
+}

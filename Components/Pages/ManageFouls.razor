@@ -1,0 +1,212 @@
+@using Models
+@using marcador_baloncesto.Services
+
+@inject DialogService DialogService
+@inject GameStateService GameStateService
+
+<RadzenAccordion>
+    <Items>
+        <RadzenAccordionItem Text="Manage Fouls" Class="accordion-item-custom">
+            <RadzenRow>
+                <RadzenColumn SizeMD="6" SizeXS="12">
+                    <RadzenStack>
+                        <RadzenButton Text="@GetAddFoulButtonText(actualGame.TeamA)"
+                                      Click="@(() => OpenAddFoulDialog(actualGame.TeamA, actualGame.PlayersTeamA, actualGame.FoulsTeamA))"
+                                      ButtonStyle="ButtonStyle.Warning" />
+
+                        <RadzenDataGrid TItem="PlayerFoulSummary"
+                                        Data="@BuildSummary(actualGame.FoulsTeamA)"
+                                        EmptyText="Sin faltas registradas"
+                                        Style="margin-top: 12px;">
+                            <Columns>
+                                <RadzenDataGridColumn TItem="PlayerFoulSummary" Property="PlayerNumber" Title="Dorsal" />
+                                <RadzenDataGridColumn TItem="PlayerFoulSummary" Property="Count" Title="Faltas" />
+                                <RadzenDataGridColumn TItem="PlayerFoulSummary" Title="Actions">
+                                    <Template Context="summary">
+                                        <RadzenButton Icon="remove"
+                                                      Size="ButtonSize.Small"
+                                                      ButtonStyle="ButtonStyle.Danger"
+                                                      Click="@(() => RemoveLastFoul(actualGame.FoulsTeamA, summary.PlayerNumber))" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenStack>
+                </RadzenColumn>
+
+                <RadzenColumn SizeMD="6" SizeXS="12">
+                    <RadzenStack>
+                        <RadzenButton Text="@GetAddFoulButtonText(actualGame.TeamB)"
+                                      Click="@(() => OpenAddFoulDialog(actualGame.TeamB, actualGame.PlayersTeamB, actualGame.FoulsTeamB))"
+                                      ButtonStyle="ButtonStyle.Warning" />
+
+                        <RadzenDataGrid TItem="PlayerFoulSummary"
+                                        Data="@BuildSummary(actualGame.FoulsTeamB)"
+                                        EmptyText="Sin faltas registradas"
+                                        Style="margin-top: 12px;">
+                            <Columns>
+                                <RadzenDataGridColumn TItem="PlayerFoulSummary" Property="PlayerNumber" Title="Dorsal" />
+                                <RadzenDataGridColumn TItem="PlayerFoulSummary" Property="Count" Title="Faltas" />
+                                <RadzenDataGridColumn TItem="PlayerFoulSummary" Title="Actions">
+                                    <Template Context="summary">
+                                        <RadzenButton Icon="remove"
+                                                      Size="ButtonSize.Small"
+                                                      ButtonStyle="ButtonStyle.Danger"
+                                                      Click="@(() => RemoveLastFoul(actualGame.FoulsTeamB, summary.PlayerNumber))" />
+                                    </Template>
+                                </RadzenDataGridColumn>
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenStack>
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenAccordionItem>
+    </Items>
+</RadzenAccordion>
+
+<style>
+    .accordion-item-custom button {
+        width: 100%;
+    }
+
+    .accordion-item-custom button span {
+        display: flex;
+    }
+</style>
+
+@code {
+    [Parameter]
+    public Game actualGame { get; set; } = null!;
+
+    private sealed class PlayerFoulSummary
+    {
+        public string PlayerNumber { get; init; } = string.Empty;
+        public int Count { get; init; }
+    }
+
+    private string GetAddFoulButtonText(string teamName)
+    {
+        return $"Agregar falta {teamName}";
+    }
+
+    private IEnumerable<PlayerFoulSummary> BuildSummary(List<Foul> fouls)
+    {
+        return fouls
+            .GroupBy(foul => foul.PlayerNumber.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(group => new PlayerFoulSummary
+            {
+                PlayerNumber = group.Key,
+                Count = group.Count()
+            })
+            .OrderBy(summary => summary.PlayerNumber);
+    }
+
+    private async Task OpenAddFoulDialog(string teamLabel, List<Player> teamPlayers, List<Foul> teamFouls)
+    {
+        if (actualGame is null)
+        {
+            return;
+        }
+
+        var existingNumbers = teamPlayers
+            .Select(player => player.Number)
+            .Concat(teamFouls.Select(foul => foul.PlayerNumber))
+            .ToList();
+
+        var result = await DialogService.OpenAsync<AddFoulDialog>(
+            $"Agregar falta a {teamLabel}",
+            new Dictionary<string, object?>
+            {
+                { "ExistingPlayerNumbers", existingNumbers }
+            },
+            new DialogOptions
+            {
+                Width = "520px",
+                CloseDialogOnOverlayClick = true,
+                ShowClose = true,
+                Left = "-5%"
+            });
+
+        if (result is not AddFoulResult addFoulResult)
+        {
+            return;
+        }
+
+        var playerNumber = addFoulResult.PlayerNumber?.Trim();
+        if (string.IsNullOrWhiteSpace(playerNumber))
+        {
+            return;
+        }
+
+        teamFouls.Add(new Foul
+        {
+            GameId = actualGame.Id,
+            PlayerNumber = playerNumber,
+            Quarter = addFoulResult.Quarter
+        });
+
+        AddPlayerIfMissing(teamPlayers, playerNumber);
+
+        if (ReferenceEquals(teamFouls, actualGame.FoulsTeamA))
+        {
+            actualGame.FoulsTeamA = actualGame.FoulsTeamA.ToList();
+        }
+        else if (ReferenceEquals(teamFouls, actualGame.FoulsTeamB))
+        {
+            actualGame.FoulsTeamB = actualGame.FoulsTeamB.ToList();
+        }
+
+        GameStateService.NotifyChanged();
+    }
+
+    private void RemoveLastFoul(List<Foul> teamFouls, string playerNumber)
+    {
+        var foulToRemove = teamFouls.LastOrDefault(foul =>
+            string.Equals(foul.PlayerNumber?.Trim(), playerNumber, StringComparison.OrdinalIgnoreCase));
+
+        if (foulToRemove is null)
+        {
+            return;
+        }
+
+        teamFouls.Remove(foulToRemove);
+
+        if (ReferenceEquals(teamFouls, actualGame.FoulsTeamA))
+        {
+            actualGame.FoulsTeamA = actualGame.FoulsTeamA.ToList();
+        }
+        else if (ReferenceEquals(teamFouls, actualGame.FoulsTeamB))
+        {
+            actualGame.FoulsTeamB = actualGame.FoulsTeamB.ToList();
+        }
+
+        GameStateService.NotifyChanged();
+    }
+
+    private void AddPlayerIfMissing(List<Player> teamPlayers, string playerNumber)
+    {
+        var alreadyExists = teamPlayers.Any(player =>
+            string.Equals(player.Number?.Trim(), playerNumber, StringComparison.OrdinalIgnoreCase));
+
+        if (alreadyExists)
+        {
+            return;
+        }
+
+        teamPlayers.Add(new Player
+        {
+            Name = $"Player {playerNumber}",
+            Number = playerNumber,
+            GameId = actualGame.Id
+        });
+
+        if (ReferenceEquals(teamPlayers, actualGame.PlayersTeamA))
+        {
+            actualGame.PlayersTeamA = actualGame.PlayersTeamA.ToList();
+        }
+        else if (ReferenceEquals(teamPlayers, actualGame.PlayersTeamB))
+        {
+            actualGame.PlayersTeamB = actualGame.PlayersTeamB.ToList();
+        }
+    }
+}

@@ -55,7 +55,7 @@
                           Disabled="@(!AuthMemoryService.IsAuthenticated)" />
         </RadzenRow>
 
-        <RadzenDataGrid Data="@games" TItem="Game">
+        <RadzenDataGrid Data="@games" TItem="Game" Responsive="true" >
             <Columns>
                 <RadzenDataGridColumn TItem="Game" Property="Id" Title="ID" />
                 <RadzenDataGridColumn TItem="Game" Property="TeamA" Title="Team A">
@@ -93,6 +93,10 @@ else
         <ManagePlayers actualGame="@actualGame"/>
 
         <ManageGame actualGame="@actualGame"/>
+
+        <ManageFouls actualGame="@actualGame"/>
+
+        
 
     </RadzenStack>
 }
