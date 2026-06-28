@@ -1,0 +1,25 @@
+# Build outputs
+bin/
+obj/
+out/
+
+# User- and tool-specific files
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Git
+.git/
+.gitignore
+
+# Docker files not needed in image context
+docker-compose*.yml
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local environment files
+.env
+.env.*

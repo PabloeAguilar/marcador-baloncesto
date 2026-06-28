@@ -1,0 +1,15 @@
+services:
+  marcador-baloncesto:
+    image: pabloe99/personal:marcador-baloncesto
+    container_name: marcador-baloncesto
+    expose:
+      - "8080"
+    networks:
+      - web
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+    restart: unless-stopped
+
+networks:
+  web:
+    external: true
