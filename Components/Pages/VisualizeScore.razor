@@ -6,83 +6,288 @@
 @inject GameStateService GameStateService
 @rendermode InteractiveServer
 
-<div class="connection-status">
-    <span class="status-pill @GetStatusClass()">@GetStatusLabel()</span>
+<div class="visualize-page">
+    <RadzenCard class="hero-card">
+        <RadzenRow AlignItems="AlignItems.Center" JustifyContent="JustifyContent.SpaceBetween" Gap="1rem">
+            <RadzenColumn Size="12" SizeMD="8">
+                <RadzenStack Gap="0.35rem">
+                    <RadzenText TextStyle="TextStyle.H4" class="hero-title">Live Scoreboard</RadzenText>
+                    <RadzenText TextStyle="TextStyle.Body1" class="hero-subtitle">Follow points in real time with synchronized updates.</RadzenText>
+                </RadzenStack>
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeMD="4" class="status-col">
+                <span class="status-pill @GetStatusClass()">
+                    <span class="status-dot"></span>
+                    @GetStatusLabel()
+                </span>
+            </RadzenColumn>
+        </RadzenRow>
+    </RadzenCard>
+
+    @if (_games.Count == 0)
+    {
+        <RadzenCard class="empty-card">
+            <RadzenStack AlignItems="AlignItems.Center" Gap="0.6rem" class="empty-content">
+                <RadzenIcon Icon="sports_basketball" class="empty-icon" />
+                <RadzenText TextStyle="TextStyle.H5">No active games yet</RadzenText>
+                <RadzenText TextStyle="TextStyle.Body1" class="empty-hint">Create one from the Games page to start broadcasting live scores.</RadzenText>
+            </RadzenStack>
+        </RadzenCard>
+    }
+    else
+    {
+        <RadzenCard class="selector-card">
+            <RadzenRow AlignItems="AlignItems.Center" Gap="1rem">
+                <RadzenColumn Size="12" SizeMD="4">
+                    <RadzenText TextStyle="TextStyle.Subtitle1" class="selector-label">Select active game</RadzenText>
+                </RadzenColumn>
+                <RadzenColumn Size="12" SizeMD="8">
+                    <RadzenDropDown TValue="int"
+                                    Data="@_gameOptions"
+                                    TextProperty="Label"
+                                    ValueProperty="Id"
+                                    Value="@_selectedGameId"
+                                    Change="@OnSelectedGameChanged"
+                                    Placeholder="Choose a game"
+                                    Style="width: 100%;" />
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenCard>
+
+        <RadzenRow Gap="1rem" class="score-grid">
+            <RadzenColumn Size="12" SizeLG="6">
+                <RadzenCard class="team-card team-a">
+                    <RadzenStack Gap="0.5rem">
+                        <RadzenText TextStyle="TextStyle.Overline" class="team-label">Home</RadzenText>
+                        <RadzenText TextStyle="TextStyle.H4" class="team-name">@_teamAName</RadzenText>
+                        <RadzenText TextStyle="TextStyle.H1" class="team-score">@_teamAScore</RadzenText>
+                    </RadzenStack>
+                </RadzenCard>
+            </RadzenColumn>
+            <RadzenColumn Size="12" SizeLG="6">
+                <RadzenCard class="team-card team-b">
+                    <RadzenStack Gap="0.5rem">
+                        <RadzenText TextStyle="TextStyle.Overline" class="team-label">Away</RadzenText>
+                        <RadzenText TextStyle="TextStyle.H4" class="team-name">@_teamBName</RadzenText>
+                        <RadzenText TextStyle="TextStyle.H1" class="team-score">@_teamBScore</RadzenText>
+                    </RadzenStack>
+                </RadzenCard>
+            </RadzenColumn>
+        </RadzenRow>
+
+        @if (!string.IsNullOrWhiteSpace(_gameId))
+        {
+            <RadzenCard class="meta-card">
+                <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center" Gap="0.5rem">
+                    <RadzenIcon Icon="tag" />
+                    <RadzenText TextStyle="TextStyle.Body2">Game ID: @_gameId</RadzenText>
+                </RadzenStack>
+            </RadzenCard>
+        }
+    }
 </div>
 
-@if (_games.Count == 0)
-{
-    <p>No active games yet. Create one from the Games page.</p>
-}
-else
-{
-    <div style="margin: 16px 0;">
-        <label for="game-select">Select active game: </label>
-        <select id="game-select" @onchange="OnSelectedGameChanged" value="@_selectedGameId">
-            @foreach (var game in _games)
-            {
-                <option value="@game.Id">@($"#{game.Id} - {game.TeamA} vs {game.TeamB}")</option>
-            }
-        </select>
-    </div>
-
-    <RadzenRow>
-        <RadzenColumn Size="6">
-            <h3>@_teamAName</h3>
-            <p>Score: @_teamAScore</p>
-        </RadzenColumn>
-        <RadzenColumn Size="6">
-            <h3>@_teamBName</h3>
-            <p>Score: @_teamBScore</p>
-        </RadzenColumn>
-    </RadzenRow>
-
-    @if (!string.IsNullOrWhiteSpace(_gameId))
-    {
-        <p>Game ID: @_gameId</p>
-    }
-}
-
 <style>
-    .connection-status {
-        margin-bottom: 12px;
+    .visualize-page {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 1rem 0 1.25rem;
+        display: grid;
+        gap: 1rem;
+    }
+
+    .hero-card {
+        border: none;
+        border-radius: 18px;
+        background: linear-gradient(125deg, #102a43 0%, #1f4a73 65%, #2a6595 100%);
+        color: #f8fbff;
+        box-shadow: 0 14px 28px rgba(7, 26, 41, 0.25);
+        overflow: hidden;
+    }
+
+    .hero-title {
+        color: #f8fbff;
+        margin: 0;
+        letter-spacing: 0.02em;
+    }
+
+    .hero-subtitle {
+        color: rgba(248, 251, 255, 0.85);
+        margin: 0;
+    }
+
+    .status-col {
+        display: flex;
+        justify-content: flex-end;
     }
 
     .status-pill {
-        display: inline-block;
-        padding: 4px 10px;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.4rem 0.75rem;
         border-radius: 999px;
         font-size: 0.85rem;
         font-weight: 600;
         border: 1px solid transparent;
+        backdrop-filter: blur(2px);
+    }
+
+    .status-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow: 0 0 0 0 currentColor;
+        animation: pulse 1.8s infinite;
     }
 
     .status-connected {
-        background: #e7f8ec;
-        color: #166534;
-        border-color: #86efac;
+        background: rgba(16, 185, 129, 0.16);
+        color: #d1fae5;
+        border-color: rgba(110, 231, 183, 0.45);
     }
 
     .status-connecting {
-        background: #eef2ff;
-        color: #3730a3;
-        border-color: #a5b4fc;
+        background: rgba(96, 165, 250, 0.18);
+        color: #dbeafe;
+        border-color: rgba(147, 197, 253, 0.5);
     }
 
     .status-reconnecting {
-        background: #fff7ed;
-        color: #9a3412;
-        border-color: #fdba74;
+        background: rgba(251, 146, 60, 0.22);
+        color: #ffedd5;
+        border-color: rgba(253, 186, 116, 0.56);
     }
 
     .status-disconnected {
-        background: #fef2f2;
-        color: #991b1b;
-        border-color: #fca5a5;
+        background: rgba(248, 113, 113, 0.2);
+        color: #fee2e2;
+        border-color: rgba(252, 165, 165, 0.52);
+    }
+
+    .selector-card,
+    .meta-card,
+    .empty-card,
+    .team-card {
+        border-radius: 16px;
+        border: 1px solid #d8e2ee;
+        box-shadow: 0 8px 18px rgba(17, 40, 66, 0.08);
+    }
+
+    .selector-label {
+        font-weight: 700;
+        color: #12314d;
+    }
+
+    .empty-card {
+        padding: 1.5rem;
+        background: linear-gradient(180deg, #f9fbff 0%, #f3f7fc 100%);
+    }
+
+    .empty-content {
+        text-align: center;
+    }
+
+    .empty-icon {
+        font-size: 2rem;
+        color: #2563eb;
+    }
+
+    .empty-hint {
+        color: #5b7188;
+        max-width: 560px;
+    }
+
+    .score-grid {
+        margin-top: 0.2rem;
+    }
+
+    .team-card {
+        min-height: 230px;
+        display: flex;
+        justify-content: center;
+        background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
+    }
+
+    .team-a {
+        border-top: 4px solid #2563eb;
+    }
+
+    .team-b {
+        border-top: 4px solid #f97316;
+    }
+
+    .team-label {
+        color: #5f7590;
+        letter-spacing: 0.14em;
+        margin: 0;
+    }
+
+    .team-name {
+        margin: 0;
+        color: #0f2740;
+        line-height: 1.2;
+    }
+
+    .team-score {
+        font-weight: 800;
+        font-size: clamp(3rem, 8vw, 5.4rem);
+        line-height: 1;
+        color: #0d3559;
+        margin: 0;
+    }
+
+    .meta-card {
+        background: #f8fbff;
+        color: #2c4561;
+    }
+
+    @@keyframes pulse {
+        0% {
+            box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55);
+        }
+
+        70% {
+            box-shadow: 0 0 0 8px rgba(255, 255, 255, 0);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+        }
+    }
+
+    @@media (max-width: 767px) {
+        .visualize-page {
+            padding-top: 0.5rem;
+        }
+
+        .hero-card {
+            border-radius: 14px;
+        }
+
+        .status-col {
+            justify-content: flex-start;
+        }
+
+        .team-card {
+            min-height: 180px;
+        }
+
+        .team-name {
+            font-size: 1.4rem;
+        }
     }
 </style>
 
 @code {
+    private sealed class GameOption
+    {
+        public int Id { get; set; }
+
+        public string Label { get; set; } = string.Empty;
+    }
+
     private List<Game> _games = new();
     private int _selectedGameId;
     private string _teamAName = "Team A";
@@ -91,6 +296,7 @@ else
     private int _teamBScore;
     private string _gameId = string.Empty;
     private HubConnectionState _connectionState = HubConnectionState.Disconnected;
+    private List<GameOption> _gameOptions = new();
 
     protected override async Task OnInitializedAsync()
     {
@@ -126,14 +332,21 @@ else
         GameStateService.Changed -= OnGameStateChanged;
     }
 
-    private void OnSelectedGameChanged(ChangeEventArgs args)
+    private void OnSelectedGameChanged(object value)
     {
-        if (args.Value is null)
+        if (value is int selectedId)
+        {
+            _selectedGameId = selectedId;
+            ApplySelectedGameSnapshot();
+            return;
+        }
+
+        if (value is null)
         {
             return;
         }
 
-        if (int.TryParse(args.Value.ToString(), out var parsedId))
+        if (int.TryParse(value.ToString(), out var parsedId))
         {
             _selectedGameId = parsedId;
             ApplySelectedGameSnapshot();
@@ -152,6 +365,14 @@ else
     private void RefreshGames()
     {
         _games = GameStateService.Games.ToList();
+        _gameOptions = _games
+            .Select(game => new GameOption
+            {
+                Id = game.Id,
+                Label = $"#{game.Id} - {game.TeamA} vs {game.TeamB}"
+            })
+            .ToList();
+
         if (_games.Count == 0)
         {
             _selectedGameId = 0;
