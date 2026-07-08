@@ -55,7 +55,7 @@
                           Disabled="@(!AuthMemoryService.IsAuthenticated)" />
         </RadzenRow>
 
-        <RadzenDataGrid Data="@games" TItem="Game" Responsive="true" >
+        <RadzenDataGrid Data="@games" TItem="Game" Responsive="true" AllowPaging="true" PageSize="10">
             <Columns>
                 <RadzenDataGridColumn TItem="Game" Property="Id" Title="ID" />
                 <RadzenDataGridColumn TItem="Game" Property="TeamA" Title="Team A">

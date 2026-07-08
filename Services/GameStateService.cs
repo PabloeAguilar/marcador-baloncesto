@@ -4,6 +4,7 @@ namespace marcador_baloncesto.Services;
 
 public sealed class GameStateService
 {
+    private const int MaxGames = 50;
     private readonly List<Game> _games = new();
 
     public event Action? Changed;
@@ -18,6 +19,13 @@ public sealed class GameStateService
     public void AddGame(Game game)
     {
         _games.Add(game);
+
+        if (_games.Count > MaxGames)
+        {
+            var gamesToRemove = _games.Count - MaxGames;
+            _games.RemoveRange(0, gamesToRemove);
+        }
+
         Changed?.Invoke();
     }
 
