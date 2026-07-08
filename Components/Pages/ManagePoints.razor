@@ -1,0 +1,54 @@
+@using Models
+
+<RadzenAccordion>
+    <Items>
+        <RadzenAccordionItem Text="Detalle de puntos" Class="accordion-item-custom">
+            <RadzenRow>
+                <RadzenColumn SizeMD="6" SizeXS="12">
+                    <RadzenStack>
+                        <h4>@actualGame.TeamA</h4>
+                        <RadzenDataGrid TItem="TeamPoint"
+                                        Data="@actualGame.PointsTeamA"
+                                        EmptyText="Sin puntos registrados"
+                                        Style="margin-top: 8px;">
+                            <Columns>
+                                <RadzenDataGridColumn TItem="TeamPoint" Property="PlayerNumber" Title="Dorsal" />
+                                <RadzenDataGridColumn TItem="TeamPoint" Property="Points" Title="Puntos" />
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenStack>
+                </RadzenColumn>
+
+                <RadzenColumn SizeMD="6" SizeXS="12">
+                    <RadzenStack>
+                        <h4>@actualGame.TeamB</h4>
+                        <RadzenDataGrid TItem="TeamPoint"
+                                        Data="@actualGame.PointsTeamB"
+                                        EmptyText="Sin puntos registrados"
+                                        Style="margin-top: 8px;">
+                            <Columns>
+                                <RadzenDataGridColumn TItem="TeamPoint" Property="PlayerNumber" Title="Dorsal" />
+                                <RadzenDataGridColumn TItem="TeamPoint" Property="Points" Title="Puntos" />
+                            </Columns>
+                        </RadzenDataGrid>
+                    </RadzenStack>
+                </RadzenColumn>
+            </RadzenRow>
+        </RadzenAccordionItem>
+    </Items>
+</RadzenAccordion>
+
+<style>
+    .accordion-item-custom button {
+        width: 100%;
+    }
+
+    .accordion-item-custom button span {
+        display: flex;
+    }
+</style>
+
+@code {
+    [Parameter]
+    public Game actualGame { get; set; } = null!;
+}

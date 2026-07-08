@@ -12,7 +12,7 @@
                           Click="@(() => OpenRenameDialog("Team A", game => game.TeamA, (game, name) => game.TeamA = name))" />
             <p class="score">Score: @actualGame.ScoreA</p>
             <RadzenButton Icon="add"
-                          Click="@(() => OpenAddPointsDialog(actualGame.TeamA, actualGame.PlayersTeamA, game => game.ScoreA, (game, points) => game.ScoreA = points))"
+                          Click="@(() => OpenAddPointsDialog(actualGame.TeamA, actualGame.PlayersTeamA, actualGame.PointsTeamA, game => game.ScoreA, (game, points) => game.ScoreA = points))"
                           ButtonStyle="ButtonStyle.Success" />
         </RadzenStack>
     </RadzenColumn>
@@ -22,7 +22,7 @@
                           Click="@(() => OpenRenameDialog("Team B", game => game.TeamB, (game, name) => game.TeamB = name))" />
             <p class="score">Score: @actualGame.ScoreB</p>
             <RadzenButton Icon="add"
-                          Click="@(() => OpenAddPointsDialog(actualGame.TeamB, actualGame.PlayersTeamB, game => game.ScoreB, (game, points) => game.ScoreB = points))"
+                          Click="@(() => OpenAddPointsDialog(actualGame.TeamB, actualGame.PlayersTeamB, actualGame.PointsTeamB, game => game.ScoreB, (game, points) => game.ScoreB = points))"
                           ButtonStyle="ButtonStyle.Success" />
         </RadzenStack>
     </RadzenColumn>
@@ -73,7 +73,7 @@
     }
 
 
-    private async Task OpenAddPointsDialog(string teamLabel, List<Player> teamPlayers, Func<Game, int> scoreGetter,
+    private async Task OpenAddPointsDialog(string teamLabel, List<Player> teamPlayers, List<TeamPoint> teamPoints, Func<Game, int> scoreGetter,
 Action<Game, int> scoreSetter)
     {
 
@@ -121,7 +121,23 @@ Action<Game, int> scoreSetter)
 
         scoreSetter(actualGame, scoreGetter(actualGame) + pointsToAdd);
 
+        teamPoints.Add(new TeamPoint
+        {
+            PlayerNumber = string.IsNullOrWhiteSpace(playerNumber) ? "Sin dorsal" : playerNumber.Trim(),
+            Points = pointsToAdd
+        });
+
         AddPlayerIfMissing(teamPlayers, playerNumber);
+
+        if (ReferenceEquals(teamPoints, actualGame.PointsTeamA))
+        {
+            actualGame.PointsTeamA = actualGame.PointsTeamA.ToList();
+        }
+        else if (ReferenceEquals(teamPoints, actualGame.PointsTeamB))
+        {
+            actualGame.PointsTeamB = actualGame.PointsTeamB.ToList();
+        }
+
         GameStateService.NotifyChanged();
         await BroadcastCurrentGameStateAsync();
     }
